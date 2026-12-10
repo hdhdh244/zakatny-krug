@@ -169,6 +169,11 @@ h1{font:900 clamp(32px,8vw,78px)/.98 var(--disp);letter-spacing:-.02em;margin:0;
 .lights i{width:clamp(26px,5.5vh,56px);aspect-ratio:1;border-radius:50%;background:#3a1a24;transition:background .08s,box-shadow .08s}
 .lights i.on{background:#ff3b3b;box-shadow:0 0 26px #ff3b3b}
 .lights.go i{background:#3be07b;box-shadow:0 0 26px #3be07b}
+.pick{display:flex;align-items:center;gap:8px;margin-top:6px}
+.pick button{background:transparent;border:1px solid var(--line);border-radius:10px;width:36px;height:36px;font:700 18px var(--disp);flex:none}
+.pick button:hover,.pick button:focus-visible{border-color:var(--c);outline:none}
+.pick .cn{flex:1;text-align:center;font:700 14px var(--disp);color:var(--c)}
+.cdesc{font-size:13px;color:var(--muted);text-align:center;min-height:2.6em}
 @media (prefers-reduced-motion:reduce){.cd.pop,.wrong{animation:none}}
 </style>
 
@@ -222,8 +227,8 @@ h1{font:900 clamp(32px,8vw,78px)/.98 var(--disp);letter-spacing:-.02em;margin:0;
         <li>Введи пять цифр кода.</li>
       </ol>
       <div class="slots">
-        <div class="slot" id="slot0" style="--c:var(--p1)"><div class="who"><i class="dot"></i>ИГРОК 1</div><div class="st">Ждём телефон…</div><div class="kb">Без телефона: A и D</div></div>
-        <div class="slot" id="slot1" style="--c:var(--p2)"><div class="who"><i class="dot"></i>ИГРОК 2</div><div class="st">Ждём телефон…</div><div class="kb">Без телефона: ← и →</div></div>
+        <div class="slot" id="slot0" style="--c:var(--p1)"><div class="who"><i class="dot"></i>ИГРОК 1</div><div class="st">Ждём телефон…</div><div class="kb">Без телефона: A и D</div><div class="pick" data-p="0"><button type="button" data-d="-1" aria-label="Предыдущая машина">‹</button><span class="cn"></span><button type="button" data-d="1" aria-label="Следующая машина">›</button></div><div class="cdesc"></div></div>
+        <div class="slot" id="slot1" style="--c:var(--p2)"><div class="who"><i class="dot"></i>ИГРОК 2</div><div class="st">Ждём телефон…</div><div class="kb">Без телефона: ← и →</div><div class="pick" data-p="1"><button type="button" data-d="-1" aria-label="Предыдущая машина">‹</button><span class="cn"></span><button type="button" data-d="1" aria-label="Следующая машина">›</button></div><div class="cdesc"></div></div>
       </div>
       <div>
         <div class="label" style="margin-bottom:8px">Трасса</div>
@@ -348,8 +353,9 @@ let TR=makeTR(CTRL);
 /* ================= Состояние ================= */
 const MAXV=44,ACC=20,BRAKE=40,REV=12;
 const START_IDX=NS-6;
+const CARS=[{name:'Спорткар',desc:'Золотая середина',max:44,turn:2.6},{name:'Маслкар',desc:'Быстрее на прямых, туже в поворотах',max:48,turn:2.3},{name:'Болид',desc:'Медленнее, зато лучше всех в поворотах',max:41,turn:3.1}];
 const CSS_COL=['#ff5a3c','#25d4c7'];
-const S={track:0,role:null,code:'',laps:3,ch:null,phase:'role',mode:'attract',t:0,cd:0,cdN:4,raceT:0,winner:-1,endAt:0,mute:false,
+const S={track:0,car:[0,0],role:null,code:'',laps:3,ch:null,phase:'role',mode:'attract',t:0,cd:0,cdN:4,raceT:0,winner:-1,endAt:0,mute:false,
   entry:'',entered:false,joining:false,lastPush:0,lastSig:''};
 const slots=[null,null];
 let roomNS=null;
@@ -492,26 +498,42 @@ function sideExtrude(poly,w,b){
   const geo=new THREE.ExtrudeGeometry(sh,{depth:w-2*b,bevelEnabled:b>0,bevelThickness:b,bevelSize:b,bevelSegments:2,steps:1});
   geo.rotateY(-Math.PI/2);geo.translate(w/2-b,0,0);return geo;
 }
-function makeCar(col){
+function makeCar(col,type){type=type||0;
   const g=new THREE.Group(),body=new THREE.Group();g.add(body);
   const paint=new THREE.MeshPhongMaterial({color:col,shininess:90,specular:0x888888});
   const dark=new THREE.MeshLambertMaterial({color:0x14141a});
   const glass=new THREE.MeshPhongMaterial({color:0x0e131c,shininess:140,specular:0xaabbcc});
   const silver=new THREE.MeshPhongMaterial({color:0xcfd3da,shininess:80});
   const add=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);body.add(m);return m;};
-  body.add(new THREE.Mesh(sideExtrude([[-2.1,.28],[-2.15,.62],[-1.4,.9],[.9,.9],[2.0,.66],[2.15,.48],[2.05,.28]],1.9,.07),paint));
-  body.add(new THREE.Mesh(sideExtrude([[-1.45,.88],[-.95,1.3],[.15,1.3],[.85,.88]],1.64,0),glass));
-  add(new THREE.BoxGeometry(1.62,.05,1.15),paint,0,1.315,-.4);
-  add(new THREE.BoxGeometry(1.9,.06,.5),dark,0,.3,2.0);
-  add(new THREE.BoxGeometry(1.8,.12,.4),dark,0,.32,-2.0);
-  add(new THREE.BoxGeometry(1.8,.07,.5),dark,0,1.2,-2.0);
-  add(new THREE.BoxGeometry(.07,.3,.2),dark,-.6,1.05,-1.95);add(new THREE.BoxGeometry(.07,.3,.2),dark,.6,1.05,-1.95);
+  if(type===1){ /* маслкар: длинный капот, воздухозаборник, хромированные бамперы */
+    body.add(new THREE.Mesh(sideExtrude([[-2.3,.3],[-2.32,.82],[-1.25,.92],[1.05,.92],[2.3,.8],[2.38,.42],[2.3,.3]],2.0,.06),paint));
+    body.add(new THREE.Mesh(sideExtrude([[-1.35,.9],[-.95,1.4],[.25,1.4],[.75,.9]],1.7,0),glass));
+    add(new THREE.BoxGeometry(1.68,.05,1.2),paint,0,1.425,-.35);
+    add(new THREE.BoxGeometry(.6,.14,.7),dark,0,.98,1.4);
+    add(new THREE.BoxGeometry(2.04,.12,.26),silver,0,.4,2.38);add(new THREE.BoxGeometry(2.04,.12,.26),silver,0,.4,-2.35);
+  }else if(type===2){ /* болид: открытые колёса, крылья, шлем пилота */
+    body.add(new THREE.Mesh(sideExtrude([[-2.1,.22],[-2.1,.62],[-.9,.72],[-.2,.9],[.4,.66],[2.4,.36],[2.45,.22]],.95,.05),paint));
+    add(new THREE.BoxGeometry(1.6,.34,1.1),paint,0,.4,-.2);
+    add(new THREE.BoxGeometry(2.3,.07,.55),dark,0,.2,2.45);
+    add(new THREE.BoxGeometry(1.9,.08,.55),paint,0,1.15,-2.0);
+    add(new THREE.BoxGeometry(.07,.5,.25),dark,-.5,.9,-1.95);add(new THREE.BoxGeometry(.07,.5,.25),dark,.5,.9,-1.95);
+    add(new THREE.SphereGeometry(.26,14,10),new THREE.MeshPhongMaterial({color:0xf4efe6,shininess:80}),0,.95,-.55);
+  }else{
+    body.add(new THREE.Mesh(sideExtrude([[-2.1,.28],[-2.15,.62],[-1.4,.9],[.9,.9],[2.0,.66],[2.15,.48],[2.05,.28]],1.9,.07),paint));
+    body.add(new THREE.Mesh(sideExtrude([[-1.45,.88],[-.95,1.3],[.15,1.3],[.85,.88]],1.64,0),glass));
+    add(new THREE.BoxGeometry(1.62,.05,1.15),paint,0,1.315,-.4);
+    add(new THREE.BoxGeometry(1.9,.06,.5),dark,0,.3,2.0);
+    add(new THREE.BoxGeometry(1.8,.12,.4),dark,0,.32,-2.0);
+    add(new THREE.BoxGeometry(1.8,.07,.5),dark,0,1.2,-2.0);
+    add(new THREE.BoxGeometry(.07,.3,.2),dark,-.6,1.05,-1.95);add(new THREE.BoxGeometry(.07,.3,.2),dark,.6,1.05,-1.95);
+  }
+  const HY=[.56,.6,.3][type],HZ=[2.13,2.39,2.5][type],TY=[.68,.7,.5][type],TZ=[-2.16,-2.36,-2.15][type],TW=[1.5,1.7,.5][type];
   const head=new THREE.MeshBasicMaterial({color:0xfff2c0});
-  add(new THREE.BoxGeometry(.42,.1,.06),head,-.62,.56,2.13);add(new THREE.BoxGeometry(.42,.1,.06),head,.62,.56,2.13);
+  add(new THREE.BoxGeometry(.42,.1,.06),head,-.62,HY,HZ);add(new THREE.BoxGeometry(.42,.1,.06),head,.62,HY,HZ);
   const tail=new THREE.MeshBasicMaterial({color:0x7a1016});
-  add(new THREE.BoxGeometry(1.5,.1,.06),tail,0,.68,-2.16);
+  add(new THREE.BoxGeometry(TW,.1,.06),tail,0,TY,TZ);
   const ex=new THREE.CylinderGeometry(.07,.07,.2,8);
-  [-.5,.5].forEach(x=>{const m=add(ex,silver,x,.36,-2.2);m.rotation.x=Math.PI/2;});
+  [-.5,.5].forEach(x=>{const m=add(ex,silver,x,.36,TZ-.04);m.rotation.x=Math.PI/2;});
   const wheels=[],fronts=[];
   const tireG=new THREE.CylinderGeometry(.42,.42,.34,22),rimG=new THREE.CylinderGeometry(.27,.27,.36,10);
   const tireM=new THREE.MeshLambertMaterial({color:0x17171c});
@@ -642,8 +664,8 @@ function initWorld(){
   /* машины */
   SHADOW_MAT=new THREE.MeshBasicMaterial({map:ctex(64,64,(g,w,h)=>{const gr=g.createRadialGradient(32,32,2,32,32,32);gr.addColorStop(0,'rgba(0,0,0,.6)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,w,h);}),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
   for(let i=0;i<2;i++){
-    const model=makeCar([0xff5a3c,0x25d4c7][i]);scene.add(model.group);
-    cars.push({i,model,x:0,z:0,h:0,vx:0,vz:0,speed:0,steerSm:0,in:{steer:0,gas:0,brake:0},idx:START_IDX,idxPrev:START_IDX,tot:0,prog:0,lat:0,along:0,off:false,
+    const model=makeCar([0xff5a3c,0x25d4c7][i],S.car[i]);scene.add(model.group);
+    cars.push({i,model,vmax:CARS[S.car[i]].max,turnK:CARS[S.car[i]].turn,x:0,z:0,h:0,vx:0,vz:0,speed:0,steerSm:0,in:{steer:0,gas:0,brake:0},idx:START_IDX,idxPrev:START_IDX,tot:0,prog:0,lat:0,along:0,off:false,
       finished:false,finT:null,lapsDone:0,lapStart:0,acc:0,camYaw:0,pad:false,canDrive:false,spin:0,wrong:false,rank:1});
     const cam=new THREE.PerspectiveCamera(64,1,1,4500);cams.push(cam);
   }
@@ -713,7 +735,7 @@ function stepCar(c,dt){
   const I=c.in;
   let fx=Math.sin(c.h),fz=Math.cos(c.h),rx=-fz,rz=fx;
   let vf=c.vx*fx+c.vz*fz;
-  const vmax=c.off?MAXV*0.5:MAXV;const vf0=vf;
+  const vmax=c.off?c.vmax*0.5:c.vmax;const vf0=vf;
   if(I.gas)vf+=ACC*Math.max(0,1-Math.max(vf,0)/vmax)*dt;
   if(I.brake){if(vf>0.5)vf=Math.max(0,vf-BRAKE*dt);else vf=Math.max(-REV,vf-ACC*0.6*dt);}
   if(c.finished)vf-=Math.sign(vf)*Math.min(Math.abs(vf),14*dt);
@@ -722,7 +744,7 @@ function stepCar(c,dt){
   c.acc=(vf-vf0)/Math.max(dt,1e-4);
   /* поворот */
   const sp=Math.abs(vf);
-  const turn=I.steer*2.6*clamp(vf/9,-1,1)/(1+Math.pow(sp/MAXV,2)*1.1);
+  const turn=I.steer*c.turnK*clamp(vf/9,-1,1)/(1+Math.pow(sp/c.vmax,2)*1.1);
   const vl0=c.vx*rx+c.vz*rz;
   c.vx=fx*vf+rx*vl0;c.vz=fz*vf+rz*vl0;
   c.h-=turn*dt;
@@ -869,6 +891,15 @@ function showResults(){
 $('#btnAgain').onclick=startCountdown;
 $('#btnLobby').onclick=toLobby;
 $('#btnStart').onclick=startCountdown;
+function carUI(){for(let i=0;i<2;i++){const el=$('#slot'+i);setTxt($('.cn',el),CARS[S.car[i]].name);setTxt($('.cdesc',el),CARS[S.car[i]].desc);}}
+function setCar(i,k){
+  S.car[i]=k;carUI();const c=cars[i];if(!c)return;
+  c.vmax=CARS[k].max;c.turnK=CARS[k].turn;
+  scene.remove(c.model.group);c.model.group.traverse(o=>{if(o.geometry)o.geometry.dispose();});
+  c.model=makeCar([0xff5a3c,0x25d4c7][i],k);scene.add(c.model.group);
+}
+$$('.pick').forEach(p=>p.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||S.phase!=='lobby')return;const i=+p.dataset.p;setCar(i,(S.car[i]+ +b.dataset.d+CARS.length)%CARS.length);}));
+carUI();
 $$('#trackSeg button').forEach(b=>b.onclick=()=>{const t=+b.dataset.t;if(S.phase!=='lobby'||S.track===t)return;S.track=t;$$('#trackSeg button').forEach(x=>x.classList.toggle('on',x===b));TR=makeTR(TRACKS[t].ctrl);initWorld();resetCars();at.f=0;});
 $$('#lapsSeg button').forEach(b=>b.onclick=()=>{S.laps=+b.dataset.n;$$('#lapsSeg button').forEach(x=>x.classList.toggle('on',x===b));pushPresence(true);});
 
