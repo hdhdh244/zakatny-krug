@@ -160,6 +160,15 @@ h1{font:900 clamp(32px,8vw,78px)/.98 var(--disp);letter-spacing:-.02em;margin:0;
   #v-pad .wheel-zone svg{width:min(78%,62vw)}
 }
 
+#v-pad .pad-grid{grid-template-columns:1fr minmax(150px,.7fr) 1fr;grid-template-areas:"l info r"}
+#pLeft{grid-area:l}#pRight{grid-area:r}
+.pedal.arrow{place-items:center;padding:0;color:var(--me)}
+.pedal.arrow svg{width:min(55%,40vmin);height:auto}
+.pedal.arrow.down{color:#17111f}
+.lights{position:absolute;top:calc(env(safe-area-inset-top,0px) + 70px);left:50%;transform:translateX(-50%);display:flex;gap:clamp(8px,1.4vh,14px);background:var(--ink);border:1px solid var(--line);border-radius:20px;padding:clamp(10px,1.6vh,16px)}
+.lights i{width:clamp(26px,5.5vh,56px);aspect-ratio:1;border-radius:50%;background:#3a1a24;transition:background .08s,box-shadow .08s}
+.lights i.on{background:#ff3b3b;box-shadow:0 0 26px #ff3b3b}
+.lights.go i{background:#3be07b;box-shadow:0 0 26px #3be07b}
 @media (prefers-reduced-motion:reduce){.cd.pop,.wrong{animation:none}}
 </style>
 
@@ -193,7 +202,7 @@ h1{font:900 clamp(32px,8vw,78px)/.98 var(--disp);letter-spacing:-.02em;margin:0;
         <button class="card" id="pickPad" type="button">
           <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><rect x="19" y="5" width="26" height="54" rx="6"/><circle cx="32" cy="34" r="10"/><path d="M32 24v20M22 34h20" opacity=".6"/><path d="M28 12h8"/></svg>
           <b>Джойстик</b>
-          <span>Телефон. Введи код с экрана и рули пальцем, газ и тормоз на кнопках.</span>
+          <span>Телефон. Введи код с экрана и рули двумя стрелками, машина едет сама.</span>
         </button>
       </div>
       <p class="small-note">Сначала открой страницу на экране и выбери «Экран». Потом на каждом телефоне выбери «Джойстик».</p>
@@ -213,8 +222,12 @@ h1{font:900 clamp(32px,8vw,78px)/.98 var(--disp);letter-spacing:-.02em;margin:0;
         <li>Введи пять цифр кода.</li>
       </ol>
       <div class="slots">
-        <div class="slot" id="slot0" style="--c:var(--p1)"><div class="who"><i class="dot"></i>ИГРОК 1</div><div class="st">Ждём телефон…</div><div class="kb">Без телефона: W A S D</div></div>
-        <div class="slot" id="slot1" style="--c:var(--p2)"><div class="who"><i class="dot"></i>ИГРОК 2</div><div class="st">Ждём телефон…</div><div class="kb">Без телефона: стрелки</div></div>
+        <div class="slot" id="slot0" style="--c:var(--p1)"><div class="who"><i class="dot"></i>ИГРОК 1</div><div class="st">Ждём телефон…</div><div class="kb">Без телефона: A и D</div></div>
+        <div class="slot" id="slot1" style="--c:var(--p2)"><div class="who"><i class="dot"></i>ИГРОК 2</div><div class="st">Ждём телефон…</div><div class="kb">Без телефона: ← и →</div></div>
+      </div>
+      <div>
+        <div class="label" style="margin-bottom:8px">Трасса</div>
+        <div class="seg" id="trackSeg"><button type="button" data-t="0" class="on">Закат</button><button type="button" data-t="1">Серпантин</button><button type="button" data-t="2">Ночное кольцо</button></div>
       </div>
       <div class="row">
         <div>
@@ -238,6 +251,7 @@ h1{font:900 clamp(32px,8vw,78px)/.98 var(--disp);letter-spacing:-.02em;margin:0;
     <div class="ctime" id="raceTime">0:00.0</div>
     <canvas id="mini" width="190" height="190"></canvas>
     <div class="cd" id="cd" hidden></div>
+    <div class="lights" id="lights" hidden><i></i><i></i><i></i><i></i><i></i></div>
     <div class="banner" id="banner"></div>
     <div class="results" id="results" hidden>
       <div class="panel">
@@ -264,27 +278,14 @@ h1{font:900 clamp(32px,8vw,78px)/.98 var(--disp);letter-spacing:-.02em;margin:0;
   <!-- 5. джойстик: управление -->
   <section class="view" id="v-pad" hidden>
     <div class="pad-grid">
-      <div class="wheel-zone" id="wheelZone">
-        <span class="arr l">&lsaquo;</span><span class="arr r">&rsaquo;</span>
-        <svg id="wheelSvg" viewBox="0 0 200 200" fill="none" stroke="currentColor" aria-hidden="true">
-          <circle cx="100" cy="100" r="84" stroke-width="16"/>
-          <circle cx="100" cy="100" r="22" fill="currentColor" stroke="none"/>
-          <path d="M100 78V16M80 112 28 142M120 112l52 30" stroke-width="12" stroke-linecap="round"/>
-          <path d="M100 16v14" stroke="#fff" stroke-width="12" stroke-linecap="round"/>
-        </svg>
-        <div class="hint">Держи телефон горизонтально и води пальцем влево-вправо</div>
-      </div>
+      <button class="pedal arrow" id="pLeft" type="button" aria-label="Влево"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="pad-info">
         <div class="badge"><i class="dot"></i><span id="padWho">Игрок</span></div>
         <div class="pmain"><div id="padMain">Подключено<small>Ждём старта на экране</small></div></div>
         <div class="nums"><div><b id="padSpd">0</b><small>км/ч</small></div><div><b id="padLap">1/3</b><small>круг</small></div></div>
-        <button class="auto" id="btnAuto" type="button">Авто-газ: выкл</button>
         <button class="exit" id="btnExit" type="button">Выйти из комнаты</button>
       </div>
-      <div class="pedals">
-        <button class="pedal brake" id="pBrake" type="button">СТОП</button>
-        <button class="pedal gas" id="pGas" type="button">ГАЗ</button>
-      </div>
+      <button class="pedal arrow" id="pRight" type="button" aria-label="Вправо"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
   </section>
 </div>
@@ -306,7 +307,12 @@ const setTxt=(el,t)=>{if(el&&el.textContent!==t)el.textContent=t;};
 /* ================= Трасса (чистая математика) ================= */
 //<TRACK>
 const CTRL=[[0,-150],[120,-150],[200,-110],[232,-30],[190,40],[112,62],[72,112],[92,182],[32,232],[-58,222],[-122,162],[-112,82],[-172,30],[-224,-40],[-190,-122],[-110,-160]];
-const ROAD_HALF=7.5,KERB=1.3,WALL=15.5,NS=600;
+const TRACKS=[
+ {name:'Закат',ctrl:CTRL,sky:[[.07,.07,.20],[.52,.27,.45],[.949,.627,.455],[1,.62,.30]],fog:[0xf2a074,260,1500],sun:[0xffc78f,1.15],sunDir:[-.55,.16,-.82],hemi:[0x9a86c8,0x55512c,.8],grass:'#5a7a3b',gl:40,mt:0x2e2550},
+ {name:'Серпантин',ctrl:[[0, -210], [100, -210], [170, -185], [195, -125], [150, -85], [90, -75], [70, -30], [115, 5], [185, 15], [215, 70], [180, 130], [110, 135], [60, 110], [20, 150], [-40, 195], [-120, 190], [-175, 140], [-165, 70], [-110, 40], [-150, -10], [-205, -60], [-195, -140], [-120, -200]],sky:[[.20,.42,.80],[.45,.66,.92],[.80,.88,.95],[1,.9,.7]],fog:[0xc9dcec,300,1700],sun:[0xfff4e0,1.2],sunDir:[.4,.5,-.75],hemi:[0xbfd8ff,0x4d5a2c,.9],grass:'#4f8a3a',gl:40,mt:0x5b6f8a},
+ {name:'Ночное кольцо',ctrl:[[0, -170], [140, -170], [215, -125], [235, -55], [200, -5], [225, 45], [240, 120], [185, 175], [60, 185], [-60, 185], [-185, 175], [-245, 110], [-250, -90], [-200, -155], [-110, -172]],sky:[[.01,.02,.06],[.05,.08,.2],[.18,.2,.38],[.6,.7,1]],fog:[0x2a2f55,200,1200],sun:[0xaec4ff,.9],sunDir:[.5,.3,-.8],hemi:[0x6a78c8,0x202418,.75],grass:'#2f4a34',gl:18,mt:0x151a33}
+];
+const ROAD_HALF=7.5,KERB=1.3,WALL=9.1,NS=600;
 function buildCenterline(ctrl,N){
   const n=ctrl.length,dense=[],per=40;
   for(let i=0;i<n;i++){
@@ -328,21 +334,22 @@ function buildCenterline(ctrl,N){
   return {pts,total};
 }
 //</TRACK>
-const TR=(()=>{
-  const {pts,total}=buildCenterline(CTRL,NS),T=[],R=[],H=[];
+function makeTR(ctrl){
+  const {pts,total}=buildCenterline(ctrl,NS),T=[],R=[],H=[];
   for(let i=0;i<NS;i++){
     const a=pts[(i-1+NS)%NS],b=pts[(i+1)%NS];
     let tx=b[0]-a[0],tz=b[1]-a[1];const l=Math.hypot(tx,tz);tx/=l;tz/=l;
     T.push([tx,tz]);R.push([-tz,tx]);H.push(Math.atan2(tx,tz));
   }
   return {pts,T,R,H,total,ds:total/NS};
-})();
+}
+let TR=makeTR(CTRL);
 
 /* ================= Состояние ================= */
-const MAXV=64,ACC=20,BRAKE=40,REV=12;
+const MAXV=44,ACC=20,BRAKE=40,REV=12;
 const START_IDX=NS-6;
 const CSS_COL=['#ff5a3c','#25d4c7'];
-const S={role:null,code:'',laps:3,ch:null,phase:'role',mode:'attract',t:0,cd:0,cdN:4,raceT:0,winner:-1,endAt:0,mute:false,
+const S={track:0,role:null,code:'',laps:3,ch:null,phase:'role',mode:'attract',t:0,cd:0,cdN:4,raceT:0,winner:-1,endAt:0,mute:false,
   entry:'',entered:false,joining:false,lastPush:0,lastSig:''};
 const slots=[null,null];
 let roomNS=null;
@@ -387,31 +394,60 @@ async function joinChannel(code){
 }
 
 /* ================= Звук ================= */
-let AC=null,master=null;const eng=[];
+let AC=null,master=null,NOISE=null;const eng=[];
+const GEAR=[0,9,17,25,33,40,60];
+function shaperCurve(k){const n=1024,c=new Float32Array(n);for(let i=0;i<n;i++){const x=i*2/n-1;c[i]=(1+k)*x/(1+k*Math.abs(x));}return c;}
+function noiseSrc(){const s=AC.createBufferSource();s.buffer=NOISE;s.loop=true;s.start();return s;}
 function audioInit(){
   if(AC){if(AC.state==='suspended')AC.resume();return;}
   try{
     const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;
-    AC=new Ctx();master=AC.createGain();master.gain.value=S.mute?0:0.55;master.connect(AC.destination);
+    AC=new Ctx();master=AC.createGain();master.gain.value=S.mute?0:0.55;
+    const comp=AC.createDynamicsCompressor();master.connect(comp);comp.connect(AC.destination);
+    NOISE=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=NOISE.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
     for(let i=0;i<2;i++){
-      const o1=AC.createOscillator(),o2=AC.createOscillator();o1.type='sawtooth';o2.type='square';
-      const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=700;
-      const g=AC.createGain();g.gain.value=0;o1.connect(f);o2.connect(f);f.connect(g);
-      if(AC.createStereoPanner){const p=AC.createStereoPanner();p.pan.value=i?0.6:-0.6;g.connect(p);p.connect(master);}else g.connect(master);
-      o1.start();o2.start();eng.push({o1,o2,f,g});
+      const pan=AC.createStereoPanner?AC.createStereoPanner():AC.createGain();if(pan.pan)pan.pan.value=i?0.6:-0.6;pan.connect(master);
+      const o1=AC.createOscillator(),o2=AC.createOscillator(),o3=AC.createOscillator();
+      o1.type='sawtooth';o2.type='sawtooth';o2.detune.value=9;o3.type='square';
+      const sh=AC.createWaveShaper();sh.curve=shaperCurve(6);
+      const f=AC.createBiquadFilter();f.type='lowpass';f.Q.value=3;
+      const g=AC.createGain();g.gain.value=0;const og=AC.createGain();og.gain.value=0.35;o3.connect(og);
+      [o1,o2,og].forEach(n=>n.connect(sh));sh.connect(f);f.connect(g);g.connect(pan);
+      const road=AC.createBiquadFilter();road.type='bandpass';road.Q.value=0.7;const rg=AC.createGain();rg.gain.value=0;noiseSrc().connect(road);road.connect(rg);rg.connect(pan);
+      const scr=AC.createBiquadFilter();scr.type='bandpass';scr.frequency.value=2600;scr.Q.value=4;const sg=AC.createGain();sg.gain.value=0;noiseSrc().connect(scr);scr.connect(sg);sg.connect(pan);
+      [o1,o2,o3].forEach(o=>o.start());
+      eng.push({o1,o2,o3,f,g,road,rg,sg,pan,gear:1,shift:-9,onW:false});
     }
   }catch(e){AC=null;}
 }
 function engineUpdate(){
   if(!AC||!eng.length)return;const t=AC.currentTime;
+  const run=S.phase==='race'||S.phase==='count'||S.phase==='results';
   for(let i=0;i<2;i++){
     const c=cars[i],e=eng[i];if(!c||!e)continue;
-    const run=S.phase==='race'||S.phase==='count'||S.phase==='results';
-    const n=clamp(Math.abs(c.speed)/MAXV,0,1.1),thr=(c.in.gas&&c.canDrive)?1:0,f=48+n*150+thr*14;
-    e.o1.frequency.setTargetAtTime(f,t,0.05);e.o2.frequency.setTargetAtTime(f*0.5,t,0.05);
-    e.f.frequency.setTargetAtTime(500+n*1400+thr*500,t,0.08);
-    e.g.gain.setTargetAtTime(run?0.05+0.05*n+thr*0.02:0,t,0.08);
+    const v=Math.abs(c.speed),thr=(c.in.gas&&c.canDrive)?1:0,sn=clamp(v/MAXV,0,1);
+    let k=1;while(k<GEAR.length-1&&v>GEAR[k])k++;
+    if(k!==e.gear){if(k>e.gear)e.shift=S.t;e.gear=k;}
+    const u=clamp((v-GEAR[k-1])/(GEAR[k]-GEAR[k-1]),0,1);
+    const rpm=k===1?900+u*5200:2600+u*4300,hz=rpm/30;
+    e.o1.frequency.setTargetAtTime(hz,t,0.03);e.o2.frequency.setTargetAtTime(hz,t,0.03);e.o3.frequency.setTargetAtTime(hz/2,t,0.03);
+    e.f.frequency.setTargetAtTime(300+rpm*0.35+thr*600,t,0.05);
+    const dip=S.t-e.shift<0.14?0.35:1;
+    e.g.gain.setTargetAtTime(run?(0.05+0.06*u+thr*0.03)*dip:0,t,0.03);
+    e.road.frequency.setTargetAtTime(300+sn*900,t,0.1);e.rg.gain.setTargetAtTime(run?sn*0.09:0,t,0.1);
+    const onW=run&&S.t-(c.wallT??-9)<0.1;
+    if(onW&&!e.onW)thud(i,clamp(v/30,0.25,1));
+    e.onW=onW;e.sg.gain.setTargetAtTime(onW?0.05+sn*0.12:0,t,0.03);
   }
+}
+function thud(i,vol){
+  if(!AC||!NOISE)return;const t=AC.currentTime,dest=eng[i]?eng[i].pan:master;
+  const s=AC.createBufferSource();s.buffer=NOISE;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=500;
+  const g=AC.createGain();g.gain.setValueAtTime(0.6*vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.3);
+  s.connect(f);f.connect(g);g.connect(dest);s.start(t,Math.random());s.stop(t+0.32);
+  const o=AC.createOscillator();o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(40,t+0.2);
+  const og=AC.createGain();og.gain.setValueAtTime(0.5*vol,t);og.gain.exponentialRampToValueAtTime(0.001,t+0.22);
+  o.connect(og);og.connect(dest);o.start(t);o.stop(t+0.24);
 }
 function beep(f,d,type){
   if(!AC||!master)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();
@@ -493,27 +529,31 @@ function makeCar(col){
 let SHADOW_MAT=null;
 
 function initWorld(){
-  if(world)return;world=true;
-  renderer=new THREE.WebGLRenderer({canvas:$('#gl'),antialias:true,powerPreference:'high-performance'});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75));
-  maxAniso=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  if(!renderer){
+    renderer=new THREE.WebGLRenderer({canvas:$('#gl'),antialias:true,powerPreference:'high-performance'});
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75));
+    maxAniso=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  }
+  if(scene)scene.traverse(o=>{if(o.geometry)o.geometry.dispose();const m=o.material;(Array.isArray(m)?m:m?[m]:[]).forEach(x=>{if(x.map)x.map.dispose();x.dispose();});});
+  cars.length=0;cams.length=0;const TH=TRACKS[S.track];
   scene=new THREE.Scene();
-  const FOG=0xf2a074;scene.fog=new THREE.Fog(FOG,260,1500);
-  const SUN=new THREE.Vector3(-0.55,0.16,-0.82).normalize();
+  scene.fog=new THREE.Fog(TH.fog[0],TH.fog[1],TH.fog[2]);
+  const SUN=new THREE.Vector3(...TH.sunDir).normalize();
+  const V3=a=>({value:new THREE.Vector3(...a)});
   /* небо */
   const sky=new THREE.Mesh(new THREE.SphereGeometry(3000,32,16),new THREE.ShaderMaterial({
-    side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{sunDir:{value:SUN}},
+    side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{sunDir:{value:SUN},cTop:V3(TH.sky[0]),cMid:V3(TH.sky[1]),cLow:V3(TH.sky[2]),cGlow:V3(TH.sky[3])},
     vertexShader:'varying vec3 vDir;void main(){vDir=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-    fragmentShader:'varying vec3 vDir;uniform vec3 sunDir;void main(){float h=clamp(vDir.y,-0.2,1.0);vec3 top=vec3(0.07,0.07,0.20);vec3 mid=vec3(0.52,0.27,0.45);vec3 low=vec3(0.949,0.627,0.455);vec3 col=mix(low,mid,smoothstep(0.0,0.28,h));col=mix(col,top,smoothstep(0.22,0.9,h));float s=max(dot(normalize(vDir),sunDir),0.0);col+=vec3(1.0,0.62,0.30)*pow(s,6.0)*0.55;col+=vec3(1.0,0.85,0.55)*pow(s,60.0)*0.8;col=mix(col,vec3(1.0,0.97,0.85),smoothstep(0.9995,0.9998,s));gl_FragColor=vec4(col,1.0);}'
+    fragmentShader:'varying vec3 vDir;uniform vec3 sunDir,cTop,cMid,cLow,cGlow;void main(){float h=clamp(vDir.y,-0.2,1.0);vec3 top=cTop;vec3 mid=cMid;vec3 low=cLow;vec3 col=mix(low,mid,smoothstep(0.0,0.28,h));col=mix(col,top,smoothstep(0.22,0.9,h));float s=max(dot(normalize(vDir),sunDir),0.0);col+=cGlow*pow(s,6.0)*0.55;col+=vec3(1.0,0.85,0.55)*pow(s,60.0)*0.8;col=mix(col,vec3(1.0,0.97,0.85),smoothstep(0.9995,0.9998,s));gl_FragColor=vec4(col,1.0);}'
   }));
   sky.frustumCulled=false;scene.add(sky);
   /* свет */
-  const sun=new THREE.DirectionalLight(0xffc78f,1.15);sun.position.copy(SUN).multiplyScalar(400);scene.add(sun);
-  scene.add(new THREE.HemisphereLight(0x9a86c8,0x55512c,0.8));
+  const sun=new THREE.DirectionalLight(TH.sun[0],TH.sun[1]);sun.position.copy(SUN).multiplyScalar(400);scene.add(sun);
+  scene.add(new THREE.HemisphereLight(TH.hemi[0],TH.hemi[1],TH.hemi[2]));
   /* земля */
   const grass=ctex(256,256,(g,w,h)=>{
-    g.fillStyle='#5a7a3b';g.fillRect(0,0,w,h);
-    for(let i=0;i<5200;i++){const l=40+Math.random()*28|0;g.fillStyle='hsla('+(78+Math.random()*30|0)+',38%,'+l+'%,'+(Math.random()*.5)+')';g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2,1+Math.random()*3);}
+    g.fillStyle=TH.grass;g.fillRect(0,0,w,h);
+    for(let i=0;i<5200;i++){const l=TH.gl+Math.random()*28|0;g.fillStyle='hsla('+(78+Math.random()*30|0)+',38%,'+l+'%,'+(Math.random()*.5)+')';g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2,1+Math.random()*3);}
   },true,true);grass.repeat.set(600,600);
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(6000,6000),new THREE.MeshLambertMaterial({map:grass}));
   ground.rotation.x=-Math.PI/2;ground.position.y=-.1;scene.add(ground);
@@ -541,10 +581,12 @@ function initWorld(){
   const checker=ctex(128,32,(g,w,h)=>{for(let y=0;y<4;y++)for(let x=0;x<16;x++){g.fillStyle=(x+y)%2?'#f4efe6':'#1a1626';g.fillRect(x*8,y*8,8,8);}});
   const line=new THREE.Mesh(new THREE.PlaneGeometry(ROAD_HALF*2,3.2),new THREE.MeshBasicMaterial({map:checker,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
   line.rotation.x=-Math.PI/2;const lg=new THREE.Group();lg.add(line);lg.position.set(p0[0],.06,p0[1]);lg.rotation.y=h0;scene.add(lg);
-  const bannerTex=ctex(1024,160,(g,w,h)=>{
+  const bannerTex=ctex(1280,128,(g,w,h)=>{
     g.fillStyle='#1b1630';g.fillRect(0,0,w,h);
-    for(let y=0;y<4;y++)for(let x=0;x<3;x++){g.fillStyle=(x+y)%2?'#f4efe6':'#1b1630';g.fillRect(x*40,y*40,40,40);g.fillRect(w-120+x*40,y*40,40,40);}
-    g.fillStyle='#ffb454';g.font='900 96px Unbounded, Arial Black, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('СТАРТ · ФИНИШ',w/2,h/2+4);
+    for(let y=0;y<4;y++)for(let x=0;x<3;x++){g.fillStyle=(x+y)%2?'#f4efe6':'#1b1630';g.fillRect(x*32,y*32,32,32);g.fillRect(w-96+x*32,y*32,32,32);}
+    const txt='СТАРТ · ФИНИШ';let fs=90;
+    do{fs-=2;g.font='900 '+fs+'px Unbounded, Arial Black, sans-serif';}while(g.measureText(txt).width>w-96*2-80&&fs>20);
+    g.fillStyle='#ffb454';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,w/2,h/2+4);
   });
   const gantry=new THREE.Group();
   const post=new THREE.MeshLambertMaterial({color:0x2a2438});
@@ -591,7 +633,7 @@ function initWorld(){
   });
   [trunk,c1,c2].forEach(m=>{m.frustumCulled=false;scene.add(m);});
   /* горы */
-  const mtM=new THREE.MeshLambertMaterial({color:0x2e2550});
+  const mtM=new THREE.MeshLambertMaterial({color:TH.mt});
   for(let i=0;i<30;i++){
     const a=i/30*Math.PI*2+Math.random()*.1,r=900+Math.random()*400,h=120+Math.random()*160;
     const m=new THREE.Mesh(new THREE.ConeGeometry(90+Math.random()*90,h,5),mtM);
@@ -665,7 +707,7 @@ function readInput(c,dt){
     const tgt=(keys[Rr]?1:0)-(keys[L]?1:0);
     I.steer=lerp(I.steer,tgt,1-Math.exp(-dt*9));I.gas=keys[U]?1:0;I.brake=keys[D]?1:0;
   }
-  if(!c.canDrive){I.gas=0;}
+  I.gas=c.canDrive?1:0;I.brake=0;
 }
 function stepCar(c,dt){
   const I=c.in;
@@ -680,7 +722,7 @@ function stepCar(c,dt){
   c.acc=(vf-vf0)/Math.max(dt,1e-4);
   /* поворот */
   const sp=Math.abs(vf);
-  const turn=I.steer*2.3*clamp(vf/9,-1,1)/(1+Math.pow(sp/MAXV,2)*1.1);
+  const turn=I.steer*2.6*clamp(vf/9,-1,1)/(1+Math.pow(sp/MAXV,2)*1.1);
   const vl0=c.vx*rx+c.vz*rz;
   c.vx=fx*vf+rx*vl0;c.vz=fz*vf+rz*vl0;
   c.h-=turn*dt;
@@ -693,12 +735,13 @@ function stepCar(c,dt){
   /* положение на трассе */
   project(c);
   c.off=Math.abs(c.lat)>ROAD_HALF+KERB;
-  const lim=WALL-1.3;
+  const lim=WALL-1.15;
   if(Math.abs(c.lat)>lim){
     const sg=Math.sign(c.lat),R=TR.R[c.idx],push=Math.abs(c.lat)-lim;
-    c.x-=R[0]*sg*push;c.z-=R[1]*sg*push;
-    const out=(c.vx*R[0]+c.vz*R[1])*sg;
-    if(out>0){c.vx-=R[0]*sg*out*1.15;c.vz-=R[1]*sg*out*1.15;const k=Math.abs(out)>8?0.8:0.95;c.vx*=k;c.vz*=k;}
+    c.x-=R[0]*sg*push;c.z-=R[1]*sg*push;c.wallT=S.t;
+    /* стена мягко разворачивает машину обратно вдоль дороги */
+    const tgt=TR.H[c.idx]+sg*0.25;c.h+=angDiff(tgt,c.h)*clamp(dt*9,0,1);
+    const v=Math.max(Math.hypot(c.vx,c.vz)*0.97,8);c.vx=Math.sin(c.h)*v;c.vz=Math.cos(c.h)*v;
     project(c);
   }
   const dh=angDiff(c.h,TR.H[c.idx]);
@@ -710,7 +753,7 @@ function collide(){
     dx/=d;dz/=d;const ov=(3.6-d)/2;
     a.x-=dx*ov;a.z-=dz*ov;b.x+=dx*ov;b.z+=dz*ov;
     const rel=(a.vx-b.vx)*dx+(a.vz-b.vz)*dz;
-    if(rel>0){const j=rel*0.65;a.vx-=dx*j;a.vz-=dz*j;b.vx+=dx*j;b.vz+=dz*j;}
+    if(rel>0){const j=rel*0.65;a.vx-=dx*j;a.vz-=dz*j;b.vx+=dx*j;b.vz+=dz*j;if(rel>2&&S.t-(S.lastBump||0)>0.25){S.lastBump=S.t;const v=clamp(rel/14,.25,1);thud(0,v);thud(1,v);}}
   }
 }
 function carVisual(c,dt){
@@ -727,7 +770,7 @@ function chaseCam(i,dt){
   const c=cars[i],cam=cams[i];
   c.camYaw+=angDiff(c.h,c.camYaw)*clamp(dt*4.5,0,1);
   const sn=clamp(Math.abs(c.speed)/MAXV,0,1);
-  const intro=S.phase==='count'?clamp(S.cd/3,0,1):0;
+  const intro=S.phase==='count'?clamp(1-S.cdT/3.5,0,1):0;
   const D=8.6+sn*2.2+intro*5,Hh=3.5+sn*.5+intro*1.5,sy=Math.sin(c.camYaw),cy=Math.cos(c.camYaw);
   cam.position.set(c.x-sy*D,Hh,c.z-cy*D);
   cam.lookAt(c.x+sy*7,1.4,c.z+cy*7);
@@ -754,15 +797,16 @@ function attractUpdate(dt){
 /* ================= Потоки состояний ================= */
 function startCountdown(){
   audioInit();resetCars();
-  S.phase='count';S.mode='split';S.cd=3;S.cdN=4;S.lastSig='';
+  S.phase='count';S.mode='split';S.cdT=0;S.cdN=0;S.hold=.3+Math.random()*.9;$('#lights').hidden=true;$('#cd').hidden=true;S.lastSig='';
   $('#results').hidden=true;setTxt($('#banner'),'');
   go('race');
   cars.forEach(c=>{c.camYaw=c.h;});
   pushPresence(true);
 }
 function toLobby(){
-  S.phase='lobby';S.mode='attract';$('#results').hidden=true;$('#cd').hidden=true;setTxt($('#banner'),'');go('lobby');pushPresence(true);
+  S.phase='lobby';S.mode='attract';$('#results').hidden=true;$('#cd').hidden=true;$('#lights').hidden=true;setTxt($('#banner'),'');go('lobby');pushPresence(true);
 }
+function lightsShow(n){const el=$('#lights');clearTimeout(el._t);el.hidden=false;el.classList.toggle('go',n<0);$$('i',el).forEach((x,k)=>x.classList.toggle('on',n>=0&&k<n));if(n<0)el._t=setTimeout(()=>{el.hidden=true;},1300);}
 function showCount(txt){
   const el=$('#cd');el.hidden=false;el.textContent=txt;el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');
   if(txt==='GO!')setTimeout(()=>{if(S.phase==='race')el.hidden=true;},900);
@@ -783,9 +827,9 @@ function update(dt){
   S.t+=dt;
   if(S.phase==='lobby'){attractUpdate(dt);return;}
   if(S.phase==='count'){
-    S.cd-=dt;const n=Math.ceil(S.cd);
-    if(n!==S.cdN&&n>0){S.cdN=n;showCount(String(n));beep(520,.14);pushPresence(true);}
-    if(S.cd<=0){S.phase='race';S.raceT=0;showCount('GO!');beep(880,.5,'square');cars.forEach(c=>{c.canDrive=true;});pushPresence(true);}
+    S.cdT+=dt;const n=Math.min(5,Math.floor((S.cdT-0.6)/0.8)+1);
+    if(n>S.cdN&&n>0){S.cdN=n;lightsShow(n);beep(440,.18,'square');pushPresence(true);}
+    if(S.cdT>=0.6+4*0.8+0.8+S.hold){S.phase='race';S.raceT=0;lightsShow(-1);showCount('GO!');beep(880,.5,'square');cars.forEach(c=>{c.canDrive=true;});pushPresence(true);}
   }else{
     S.raceT+=dt;
   }
@@ -825,6 +869,7 @@ function showResults(){
 $('#btnAgain').onclick=startCountdown;
 $('#btnLobby').onclick=toLobby;
 $('#btnStart').onclick=startCountdown;
+$$('#trackSeg button').forEach(b=>b.onclick=()=>{const t=+b.dataset.t;if(S.phase!=='lobby'||S.track===t)return;S.track=t;$$('#trackSeg button').forEach(x=>x.classList.toggle('on',x===b));TR=makeTR(TRACKS[t].ctrl);initWorld();resetCars();at.f=0;});
 $$('#lapsSeg button').forEach(b=>b.onclick=()=>{S.laps=+b.dataset.n;$$('#lapsSeg button').forEach(x=>x.classList.toggle('on',x===b));pushPresence(true);});
 
 /* ================= HUD ================= */
@@ -844,7 +889,7 @@ function hudUpdate(){
     setTxt($('.lapv',h),lapShown(c)+'/'+S.laps);
     setTxt($('.posv',h),String(c.rank));
     const dev=$('.dev',h);
-    setTxt(dev,c.pad?'джойстик':(i?'стрелки':'W A S D'));
+    setTxt(dev,c.pad?'джойстик':(i?'← →':'A D'));
     $('.wrong',h).hidden=!c.wrong;
   });
   setTxt($('#raceTime'),fmtTime(S.phase==='count'?0:S.raceT));
@@ -917,7 +962,7 @@ function loop(ts){
 $('#pickScreen').onclick=startScreen;
 
 /* ================= Джойстик ================= */
-const pad={steer:0,gas:0,brake:0,auto:false};let padLast='',steerPtr=null,wakeSent=null,lastPh='';
+const pad={steer:0,left:0,right:0};let padLast='',steerPtr=null,wakeSent=null,lastPh='';
 function renderEntry(){renderBoxes($('#entryBox'),S.entry);}
 function setPadMsg(t,err){const el=$('#padMsg');el.textContent=t;el.className='pmsg'+(err?' err':'');}
 function buildKeys(){
@@ -969,15 +1014,15 @@ function padRender(scr,peers){
   const ph=pr.ph;
   setTxt($('#padSpd'),String((pr.sp&&pr.sp[slot])||0));
   setTxt($('#padLap'),((pr.lp&&pr.lp[slot])||1)+'/'+(pr.laps||3));
-  if(ph==='count'){setMain(String(pr.n||''),'Приготовься');}
-  else if(ph==='race'){main.textContent='';if(lastPh!=='race'){try{navigator.vibrate&&navigator.vibrate(90);}catch(e){}}}
+  if(ph==='count'){const k=clamp(pr.n||0,0,5);setMain('●'.repeat(k)+'○'.repeat(5-k),'Приготовься');}
+  else if(ph==='race'){main.textContent='';}
   else if(ph==='done'){setMain(pr.w===slot?'Победа!':'Финиш',pr.w===slot?'Ты приехал первым':'Ждём новую гонку');}
   else{setMain('Ты в игре','Ждём старт на экране');}
   lastPh=ph;
 }
 function padSend(){
   if(!S.ch||!S.entered)return;
-  const o={steer:Math.round(pad.steer*100)/100,gas:(pad.auto||pad.gas)?1:0,brake:pad.brake?1:0};
+  const o={steer:Math.round(pad.steer*100)/100,gas:1,brake:0};
   const k=o.steer+'|'+o.gas+'|'+o.brake;if(k===padLast)return;padLast=k;
   S.ch.presence(o).catch(()=>{});
 }
@@ -988,24 +1033,17 @@ function steerFrom(e){
 function padLoop(){
   requestAnimationFrame(padLoop);
   if(S.role!=='pad')return;
-  if(steerPtr===null&&pad.steer!==0){pad.steer=Math.abs(pad.steer)<0.03?0:pad.steer*0.8;}
-  $('#wheelSvg').style.transform='rotate('+(pad.steer*95).toFixed(1)+'deg)';
+  pad.steer=(pad.right?1:0)-(pad.left?1:0);
   padSend();
 }
 function bindPad(){
-  const z=$('#wheelZone');
-  z.addEventListener('pointerdown',e=>{if(steerPtr!==null)return;steerPtr=e.pointerId;try{z.setPointerCapture(e.pointerId);}catch(_){}steerFrom(e);e.preventDefault();});
-  z.addEventListener('pointermove',e=>{if(e.pointerId===steerPtr)steerFrom(e);});
-  const up=e=>{if(e.pointerId===steerPtr)steerPtr=null;};
-  z.addEventListener('pointerup',up);z.addEventListener('pointercancel',up);z.addEventListener('lostpointercapture',up);
-  const pedal=(id,key)=>{
-    const b=$(id);let ptr=null;
-    b.addEventListener('pointerdown',e=>{if(ptr!==null)return;ptr=e.pointerId;try{b.setPointerCapture(e.pointerId);}catch(_){}pad[key]=1;b.classList.add('down');e.preventDefault();});
-    const rel=e=>{if(e.pointerId!==ptr)return;ptr=null;pad[key]=0;b.classList.remove('down');};
-    b.addEventListener('pointerup',rel);b.addEventListener('pointercancel',rel);b.addEventListener('lostpointercapture',rel);
+  const btn=(id,key)=>{
+    const b=$(id),ptrs=new Set();
+    b.addEventListener('pointerdown',e=>{ptrs.add(e.pointerId);try{b.setPointerCapture(e.pointerId);}catch(_){}pad[key]=1;b.classList.add('down');e.preventDefault();});
+    const rel=e=>{ptrs.delete(e.pointerId);if(!ptrs.size){pad[key]=0;b.classList.remove('down');}};
+    ['pointerup','pointercancel','lostpointercapture'].forEach(t=>b.addEventListener(t,rel));
   };
-  pedal('#pGas','gas');pedal('#pBrake','brake');
-  $('#btnAuto').onclick=()=>{pad.auto=!pad.auto;$('#btnAuto').classList.toggle('on',pad.auto);setTxt($('#btnAuto'),'Авто-газ: '+(pad.auto?'вкл':'выкл'));};
+  btn('#pLeft','left');btn('#pRight','right');
   $('#btnExit').onclick=()=>{padLeave();S.entry='';renderEntry();setPadMsg('Пять цифр, которые видны на экране ноутбука или телевизора.');go('padjoin');};
   $('#btnBack').onclick=()=>{padLeave();S.role=null;go('role');};
   $('#v-pad').addEventListener('contextmenu',e=>e.preventDefault());
